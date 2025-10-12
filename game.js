@@ -5,7 +5,7 @@ kaboom({
 });
 
 setGravity(2000);
-
+let finalScore = 0;
 // --- Load Sprites ---
 loadSprite("luffy", "luffy.svg", {
   sliceX: 11,
@@ -157,6 +157,7 @@ spawnMeat();
 player.onCollide("enemy", () => {
     // Player hits any enemy (Marines, Seagull, Buggy)
     destroy(player);
+    finalScore = score;
     go("lose");
 });
 player.onCollide("meat", (m) => {
@@ -174,7 +175,7 @@ scene("lose", () => {
     scale(1.6),
   ]);
   add([
-    text("     GAME OVER\nPress space to restart", { size: 32 }),
+    text("Final Score:"+finalScore+"\nGAME OVER\nPress space to restart", { size: 32 }),
     pos(width() / 2 -15, height()-100),
   ]);
   onKeyPress("space", () => go("game"));
