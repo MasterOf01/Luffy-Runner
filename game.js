@@ -3,15 +3,23 @@ kaboom({
   height: 600,
   background: [0, 100, 200],
 });
-
 setGravity(2000);
 let finalScore = 0;
+let isDucking = false;
+let holdingJump = false;
 // --- Load Sprites ---
 loadSprite("luffy", "luffy.svg", {
   sliceX: 11,
   anims: {
     run: { from: 0, to: 9, speed: 12, loop: true },   
     jump: { from: 4, to: 4, loop: false },     
+  },
+});
+loadSprite("mini", "mini.svg", {
+  sliceX: 8,
+  anims: {
+    run: { from: 0, to: 7, speed: 12, loop: true },   
+    jump: { from: 3, to: 3, loop: false },     
   },
 });
 loadSprite("marines", "Marines.svg");
@@ -23,6 +31,8 @@ loadSprite("title", "Thumbnail.png");
 let gameSpeed = 300;
 // --- Main Game Scene ---
 scene("game", () => {
+    isDucking = false;
+    holdingJump = false;
     const bg1 = add([
     sprite("bg", { width: width(), height: height() }),
     pos(width()-48, 0),
@@ -52,13 +62,14 @@ scene("game", () => {
     player.jump(1000);
     player.play("jump");
   }
-  if (!player.isGrounded()) {
-    // Jump animation
-    if (player.curAnim() !== "jump") player.play("jump");
-  } else {
-    // Run animation when grounded
-    if (player.curAnim() !== "run") player.play("run");
-  }
+
+    if (!player.isGrounded()) {
+        if (player.curAnim() !== "jump") player.play("jump");
+    } else if (!isDucking) {
+        if (player.curAnim() !== "run") player.play("run"); // normal running
+    } else {
+        if (player.curAnim() !== "run") player.play("run"); // mini running while ducking
+    }
   });
   // --- Player ---
 const player = add([
@@ -85,12 +96,33 @@ player.play("run");
     { value: score },
   ]);
 // --- Controls ---
-let holdingJump = false;
-onKeyDown("space", () => {
+onKeyPress("space", () => {
   holdingJump = true;
 });
 onKeyRelease("space", () => {
   holdingJump = false;
+});
+onKeyDown("down", () => {
+  if (!isDucking) {
+    isDucking = true;
+    player.use(sprite("mini"));
+    player.play("run"); // keep duck animation looping
+    player.pos.y += player.height; // mini sprite height is 50
+    player.area.width = 50;
+    player.area.height = 50;
+    player.offset = vec2(0,0); // move Luffy lower to crouch
+  }
+});
+onKeyRelease("down", () => {
+  if (isDucking) {
+    isDucking = false;
+    player.use(sprite("luffy"));
+    player.play("run"); // resume running animation
+    player.pos.y -= 100
+    player.area.width = 70;
+    player.area.height = 100;
+    player.offset = vec2(0, 0);
+  }
 });
 function spawnEnemy() {
     const randNum = Math.floor(rand(1, 11));
@@ -178,6 +210,14 @@ scene("lose", () => {
     text("Final Score:"+finalScore+"\nGAME OVER\nPress space to restart", { size: 32 }),
     pos(width() / 2 -15, height()-100),
   ]);
-  onKeyPress("space", () => go("game"));
-});
+  isDucking = false;
+  holdingJump = false;
+  onKeyDown("down", () => isDucking = true);
+  onKeyRelease("down", () => isDucking = false);
+  onKeyPress("space", () => {
+    if (!isDucking) {
+      go("game");
+    }
+  });
+}); 
 go("game");
