@@ -3,19 +3,32 @@ kaboom({
   height: 600,
   background: [0, 100, 200],
 });
-setGravity(2000);
+setGravity(4000);
 let finalScore = 0;
 let isDucking = false;
 let holdingJump = false;
 let arlong;
 let arlongSpawned = false; // global flag to track if Arlong has spawned
 // --- Load Sprites ---
-loadSprite("luffy", "luffy.svg", {
-  sliceX: 11,
+loadSprite("luffy1", "luffy1.svg", {
+  sliceX: 9,
+  sliceY:4,
   anims: {
-    run: { from: 0, to: 9, speed: 12, loop: true },
-    jump: { from: 4, to: 4, loop: false },
+    idle: { from: 1, to: 2, loop: true },
+    punch: { from: 3, to: 5, loop: false },
+    gatling: { from: 6, to: 9, speed: 12, loop: true },
+    bazooka: { from: 12, to: 17, loop: false },
+    stomp: { from: 18, to: 20, loop: false },
+    run: { from: 23, to: 32, speed: 12, loop: true },
+    jump: { from: 27, to: 27, loop: false },
   },
+});
+loadSprite("luffy", "luffy.svg", { 
+  sliceX: 11, 
+  anims: { 
+    run: { from: 0, to: 9, speed: 12, loop: true }, 
+    jump: { from: 4, to: 4, loop: false }, 
+  }, 
 });
 loadSprite("mini", "mini.svg", {
   sliceX: 8,
@@ -25,7 +38,8 @@ loadSprite("mini", "mini.svg", {
   },
 });
 loadSprite("marines", "Marines.svg");
-loadSprite("bg", "fixed background.svg");
+loadSprite("bg", "background1.svg");
+loadSprite("arlongBG", "arlongBG.svg");
 loadSprite("meat", "meat.svg");
 loadSprite("seagull", "seagull.svg");
 loadSprite("buggy", "buggy head.svg");
@@ -50,31 +64,80 @@ loadSprite("teeth", "teeth.svg", {
   },
 });
 let gameSpeed = 300;
-let bossActive = false;
 // --- Main Game Scene ---
 scene("game", () => {
   isDucking = false;
   holdingJump = false;
   arlongSpawned = false;
-  bossActive = false;
-  gameSpeed = 300;
+  arlong = null;
+  gameSpeed = 500;
+  bossPhase =0;
+  whichBGwarped=0;
   // --- Background ---
-  const bg1 = add([sprite("bg", { width: width(), height: height() }),pos(width() - 48, 0),{ speed: 100 },]);
+  const bg1 = add([sprite("bg", { width: width(), height: height() }),pos(width() - 14, 0),{ speed: 100 },]);
   const bg2 = add([sprite("bg", { width: width(), height: height() }),pos(0, 0),{ speed: 100 },]);
   onUpdate(() => {
+    // Gradually increase game speed up to a max of 600
     if (gameSpeed < 600) {
       gameSpeed += 5 * dt();
     }
-    bg1.move(-bg1.speed, 0);
-    bg2.move(-bg2.speed, 0);
-    if (bg1.pos.x <= -width()) {
-      bg1.pos.x = bg2.pos.x + width() - 48;
+    //arlong movement to center
+    if (bossPhase === 2) {
+      if (!arlong) {
+        if ((whichBGwarped===1 && bg1.pos.x <= 200)||(whichBGwarped===2 && bg2.pos.x <= 200)) {
+          spawnArlong();  // Arlong spawns off-screen
+          bossPhase = 3;  // BG still moving
+      }
     }
-    if (bg2.pos.x <= -width()) {
-      bg2.pos.x = bg1.pos.x + width() - 48;
+  }
+    if (bossPhase === 3) {
+    if (whichBGwarped===1 && bg1.pos.x <= 0) {
+      bg1.pos.x = 0;
+      bg2.pos.x = 0 + width();
+      bossPhase = 4;  // Boss fight officially starts
+    enablePlayerBossMovement();
+}
+    if (whichBGwarped===2 && bg2.pos.x <= 0) {
+      bg2.pos.x = 0;
+      bg1.pos.x = 0 + width();
+      bossPhase = 4;  // Boss fight officially starts
+    enablePlayerBossMovement();
+}
     }
+    // --- Phase 0 & 1: normal scrolling ---
+    if (bossPhase < 4) {
+        bg1.move(-bg1.speed, 0);
+        bg2.move(-bg2.speed, 0);
+    if(arlong && arlong.exists()) {
+        arlong.move(-bg1.speed, 0);
+    }
+    }
+    // --- BG wrapping for normal phases --
+    if (bg1.pos.x <= -width()){
+    bg1.pos.x = bg2.pos.x + width()+14;
+        if (bossPhase === 1) {
+    bg1.use(sprite("arlongBG", { width: width(), height: height() }));
+    whichBGwarped=1;
+    bossPhase = 2;
+    bg1.pos.x -= 25;
+  }
+    }
+    if (bg2.pos.x <= -width()){
+  bg2.pos.x = bg1.pos.x + width()+14;
+        if (bossPhase === 1) {
+    bg2.use(sprite("arlongBG", { width: width(), height: height() }));
+    whichBGwarped=2;
+    bossPhase = 2;
+    bg2.pos.x -= 25;
+  }
+}
+//player jump and run animations
     if (holdingJump && player.isGrounded()) {
-      player.jump(1000);
+      if(isDucking) {
+      player.jump(1400);
+      } else {
+      player.jump(1600);
+      }
       player.play("jump");
     }
     if (!player.isGrounded()) {
@@ -86,14 +149,32 @@ scene("game", () => {
     }
   });
   // --- Player ---
-  const player = add([
-    sprite("luffy"),
-    pos(100, height() - 140),
-    area(),
-    body(),
-    z(10),
+  const player = add([ 
+    sprite("luffy"), 
+    pos(100, height() - 200), area(), 
+    body(), 
+    z(10), 
   ]);
+//   const playerAction = add([
+//     sprite("luffy1"),
+//     scale(2),
+//     pos(0, height() - 500),
+//   area({
+//  shape: new Rect(vec2(159,0), 56, 100),
+//   }),
+//     body(),
+//     z(10),
+//   ]);
+  playerAction.play("run");
   player.play("run");
+  function enablePlayerBossMovement() {
+  onKeyDown("left", () => {
+    player.move(-300, 0);
+  });
+  onKeyDown("right", () => {
+    player.move(300, 0);
+    });
+}
   // --- Ground ---
   add([
     rect(width(), 48),
@@ -139,7 +220,7 @@ scene("game", () => {
     }
   });
   function spawnEnemy() {
-    if (bossActive) return;
+if (bossPhase >= 2) return;
     const randNum = Math.floor(rand(1, 11));
     let enemyType;
     let yPos;
@@ -188,7 +269,7 @@ scene("game", () => {
     wait(rand(1.5, 3), spawnEnemy);
   }
   function spawnMeat() {
-    if (bossActive) return;
+if (bossPhase >= 2) return;
     add([
       sprite("meat"),
       pos(width(), rand(height() - 300, height() - 200)),
@@ -222,15 +303,14 @@ scene("game", () => {
     destroy(player);
     go("lose");
   });
-  function checkBossSpawn() {
-    if (score >= 10 && !arlongSpawned) {
-      arlongSpawned = true;
-      addArlongBoss();
+function checkBossSpawn() {
+    if (score >= 100 && !arlongSpawned) {
+        arlongSpawned = true;
+        bossPhase = 1; // start BG switch phase
     }
-  }
+}
 function spawnSwordHitbox(boss) {
     if (!boss || !boss.exists()) return;
-
     const sword = add([
         sprite("sword"),
         pos(boss.pos.x, boss.pos.y+100), // position at boss’s hand
@@ -241,7 +321,6 @@ function spawnSwordHitbox(boss) {
     ]);
     let swingTime = 0;
     const swingDuration = 0.5;
-
     sword.onUpdate(() => {
         if (!sword.exists()) return;
 
@@ -258,7 +337,6 @@ function spawnSwordHitbox(boss) {
 }
 function spawnTeethHitbox(arlong) {
   if (!arlong || !arlong.exists()) return;
-
   const teeth = add([
     sprite("teeth"),
     pos(arlong.pos.x - 100, arlong.pos.y + 60),
@@ -269,22 +347,31 @@ function spawnTeethHitbox(arlong) {
     offscreen({ destroy: true }),
     "arlongTeeth",
   ]);
-
   // safely flip it horizontally
   if (teeth.scale) teeth.scale.x = -1;
-
   teeth.play("run");
   teeth.onUpdate(() => {
     if (!teeth.exists()) return;
     teeth.move(-200, 0); // move left a bit faster
   });
 }
-
-
-
+function spawnArlong() {
+    if (arlong && arlong.exists()) return;
+    arlong = add([
+        sprite("arlong"),
+        pos(width()+100, height() - 200),  // start off-screen right
+        area(),
+        body(), 
+        scale(1),
+        z(5),
+        "arlong",
+    ]);
+    arlong.scale.x = -1;  // face left
+    arlong.play("laughLoop");
+    wait(2, () => arlongAttackCycle(arlong)); // start attack cycle after 1s
+}
 function arlongAttackCycle(arlong) {
     if (!arlong || !arlong.exists()) return;
-
     // Short laugh before every attack
     arlong.play("laughLoop");
     wait(0.3, () => { // shorter laugh (was 0.5s)
@@ -348,34 +435,6 @@ function arlongDiveAttack(arlong, player) {
         arlong.onUpdate(diveCheck);
     });
 }
-
-
-
-function addArlongBoss() {
-    bossActive = true;
-    if (arlong && arlong.exists()) return;
-
-arlong = add([
-    sprite("arlong"),
-    pos(width() - 300, height() - 200),
-    area(),
-    body(),          // <-- dynamic now, can move with vel
-    scale(1),
-    z(5),
-    "arlong",
-]);
-
-    arlong.scale.x = -1;
-
-    // Laugh briefly, then start attacking
-    arlong.play("laughLoop");
-    wait(3, () => arlongAttackCycle(arlong));
-}
-
-
-
-
-
 });
 
 // --- Lose Scene ---
